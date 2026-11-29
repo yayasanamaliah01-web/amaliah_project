@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAdminDetail } from '../components/AdminLayout';
 import {
   Search,
   Send,
@@ -21,7 +23,19 @@ import { api, ApiChatMessage, ApiConversationSummary } from '../../services/api'
 import { useAppContext } from '../../context/AppContext';
 
 export default function AdminChat() {
+  const navigate = useNavigate();
+  const { setDetailHeader } = useAdminDetail();
   const { currentUser } = useAppContext();
+
+  useEffect(() => {
+    setDetailHeader({
+      title: 'Live Chat Donatur',
+      subtitle: 'Layanan konsultasi ZISWAF & pesan real-time donatur',
+      backLabel: 'Kembali ke Dashboard',
+      onBack: () => navigate('/admin'),
+    });
+    return () => setDetailHeader(null);
+  }, [navigate, setDetailHeader]);
 
   const [conversations, setConversations] = useState<ApiConversationSummary[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
@@ -154,9 +168,9 @@ export default function AdminChat() {
   });
 
   return (
-    <div className="h-[calc(100vh-4rem)] flex flex-col bg-slate-100 overflow-hidden font-sans">
+    <div className="h-[calc(100vh-8.5rem)] min-h-[520px] max-h-[720px] flex flex-col bg-white rounded-2xl border border-slate-200/90 overflow-hidden font-sans">
       {/* WhatsApp Container Card */}
-      <div className="flex-1 flex overflow-hidden border-t border-slate-200">
+      <div className="flex-1 flex overflow-hidden">
         {/* ==================================================== */}
         {/* LEFT COLUMN: CHAT LIST (WhatsApp Sidebar) */}
         {/* ==================================================== */}

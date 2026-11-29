@@ -1,13 +1,38 @@
-﻿import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Plus, Filter, Download, ArrowUpRight, CheckCircle2, Clock, ArrowLeft, Building2, Calendar, FileText, Save, Check, FileCheck } from 'lucide-react';
 import { useAppContext, PenyaluranTask } from '../../context/AppContext';
 import BeritaAcaraModal from '../../components/BeritaAcaraModal';
+import { useAdminDetail } from '../components/AdminLayout';
 
 export default function AdminPenyaluran() {
+  const { setDetailHeader } = useAdminDetail();
   const { tasks, updateTask } = useAppContext();
   const [selectedTrx, setSelectedTrx] = useState<PenyaluranTask | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [showBeritaAcara, setShowBeritaAcara] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 5;
+
+  useEffect(() => {
+    if (isAdding) {
+      setDetailHeader({
+        title: 'Ajukan Penyaluran Baru',
+        subtitle: 'Formulir pengajuan pencairan dana program & operasional',
+        backLabel: 'Kembali ke Penyaluran',
+        onBack: () => setIsAdding(false),
+      });
+    } else if (selectedTrx) {
+      setDetailHeader({
+        title: selectedTrx.program,
+        subtitle: `${selectedTrx.id} • ${selectedTrx.date}`,
+        backLabel: 'Kembali ke Penyaluran',
+        onBack: () => setSelectedTrx(null),
+      });
+    } else {
+      setDetailHeader(null);
+    }
+    return () => setDetailHeader(null);
+  }, [isAdding, selectedTrx, setDetailHeader]);
   const [formData, setFormData] = useState({
     date: '',
     program: '',
@@ -24,12 +49,14 @@ export default function AdminPenyaluran() {
 
   if (isAdding) {
     return (
-      <div className="p-6 bg-slate-50 min-h-full">
-        <button onClick={() => setIsAdding(false)} className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-900 mb-6 transition-colors">
-          <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar
+      <div className="min-h-full space-y-4">
+        <button
+          onClick={() => setIsAdding(false)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Penyaluran
         </button>
-        
-        <div className="max-w-3xl bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200/90 overflow-hidden">
           <div className="p-6 border-b border-slate-200 bg-slate-50/50">
             <h2 className="text-xl font-bold text-slate-900">Ajukan Penyaluran Baru</h2>
             <p className="text-sm text-slate-500 mt-1">Formulir pengajuan pencairan dana untuk program atau operasional.</p>
@@ -93,14 +120,16 @@ export default function AdminPenyaluran() {
 
   if (selectedTrx) {
     return (
-      <div className="p-6 bg-slate-50 min-h-full">
-        <button onClick={() => setSelectedTrx(null)} className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-900 mb-6 transition-colors">
-          <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar
+      <div className="min-h-full space-y-4">
+        <button
+          onClick={() => setSelectedTrx(null)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Penyaluran
         </button>
-        
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden">
               <div className="p-6 border-b border-slate-200 flex justify-between items-start">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
@@ -283,7 +312,7 @@ export default function AdminPenyaluran() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {tasks.map((trx) => (
+              {tasks.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((trx) => (
                 <tr key={trx.id} className="hover:bg-slate-50/50 transition-colors">
                   <td className="p-4">
                     <div className="text-sm font-semibold text-slate-900">{trx.date}</div>
@@ -317,6 +346,29 @@ export default function AdminPenyaluran() {
             </tbody>
           </table>
         </div>
+        {tasks.length > pageSize && (
+          <div className="p-4 border-t border-slate-200 flex justify-between items-center text-xs text-slate-500 bg-slate-50/50">
+            <span>
+              Menampilkan {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, tasks.length)} dari {tasks.length} data
+            </span>
+            <div className="flex gap-1.5">
+              <button
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                Sebelumnya
+              </button>
+              <button
+                disabled={currentPage * pageSize >= tasks.length}
+                onClick={() => setCurrentPage((p) => p + 1)}
+                className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                Selanjutnya
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

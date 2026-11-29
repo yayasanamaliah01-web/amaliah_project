@@ -53,7 +53,10 @@ public class SecurityConfig {
                         // 2. Transparansi publik (read-only)
                         .requestMatchers(HttpMethod.GET, "/api/v1/transparency/**").permitAll()
 
-                        // 3. Donasi (publik dapat membuat donasi dan mengecek status donasi)
+                        // 3. Donasi & Audit Admin
+                        .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "BENDAHARA")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/donations/admin/**").hasAnyRole("ADMIN", "BENDAHARA")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/donations/*/verify").hasAnyRole("ADMIN", "BENDAHARA")
                         .requestMatchers(HttpMethod.POST, "/api/v1/donations/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/donations/**").permitAll()
 

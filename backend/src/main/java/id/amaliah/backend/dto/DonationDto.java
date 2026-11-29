@@ -33,8 +33,29 @@ public class DonationDto {
         private BigDecimal amount;
 
         private String doa;
-        private String paymentMethod; // "QRIS" or "VIRTUAL_ACCOUNT"
+        private String paymentMethod; // "QRIS", "VIRTUAL_ACCOUNT", or "MANUAL_TRANSFER"
         private String paymentChannel; // "BSI", "BCA", "MANDIRI", "GOPAY", "OVO"
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class ManualProofRequest {
+        @NotBlank(message = "Bukti transfer wajib diunggah")
+        private String proofImageUrl;
+        private String transferNote;
+        private String paymentChannel;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class VerifyDonationRequest {
+        @NotNull(message = "Status persetujuan wajib diisi")
+        private Boolean approved;
+        private String verificationNote;
     }
 
     @Data
@@ -58,6 +79,11 @@ public class DonationDto {
         private String qrCodeUrl;
         private String vaNumber;
         private String paymentUrl;
+        private String proofImageUrl;
+        private String transferNote;
+        private String verificationNote;
+        private LocalDateTime verifiedAt;
+        private String verifiedBy;
         private LocalDateTime paidAt;
         private LocalDateTime expiresAt;
         private LocalDateTime createdAt;

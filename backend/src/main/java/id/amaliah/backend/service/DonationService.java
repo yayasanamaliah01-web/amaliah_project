@@ -104,9 +104,12 @@ public class DonationService {
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        boolean isXendit = "xendit".equalsIgnoreCase(paymentGatewayProvider) && xenditService != null;
+        boolean isManualTransfer = "MANUAL_TRANSFER".equalsIgnoreCase(method);
+        boolean isXendit = !isManualTransfer && "xendit".equalsIgnoreCase(paymentGatewayProvider) && xenditService != null;
 
-        if (isXendit) {
+        if (isManualTransfer) {
+            donation.setExpiresAt(LocalDateTime.now().plusHours(24));
+        } else if (isXendit) {
             // Generate checkout invoice link dari Xendit
             Map<String, Object> invoiceData = xenditService.createInvoice(
                     trxId,
@@ -133,7 +136,7 @@ public class DonationService {
                 );
                 donation.setVaNumber((String) vaData.get("virtualAccountNo"));
             }
-        } else {
+        } else if (!isManualTransfer) {
             // Mode Simulator Bank Mandiri/BSI internal
             if ("QRIS".equalsIgnoreCase(method)) {
                 Map<String, Object> qrisData = bankIntegrationService.generateQris(request.getAmount(), trxId);
@@ -169,6 +172,94 @@ public class DonationService {
     public List<DonationDto.DonationResponse> getRecentSuccessfulDonations() {
         return donationRepository.findTop10ByStatusOrderByCreatedAtDesc("SUCCESS")
                 .stream().map(this::toResponse).toList();
+    }
+
+    public List<DonationDto.DonationResponse> getAllDonationsForAdmin(String status) {
+        List<Donation> list = StringUtils.hasText(status)
+                ? donationRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase())
+                : donationRepository.findAllByOrderByCreatedAtDesc();
+        return list.stream().map(this::toResponse).toList();
+    }
+
+    @Transactional
+    public DonationDto.DonationResponse submitManualProof(String transactionId, DonationDto.ManualProofRequest request) {
+        Donation donation = donationRepository.findByTransactionId(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Donasi tidak ditemukan dengan kode transaksi: " + transactionId));
+
+        if ("SUCCESS".equals(donation.getStatus())) {
+            return toResponse(donation);
+        }
+
+        donation.setPaymentMethod("MANUAL_TRANSFER");
+        if (StringUtils.hasText(request.getPaymentChannel())) {
+            donation.setPaymentChannel(request.getPaymentChannel());
+        }
+        donation.setProofImageUrl(request.getProofImageUrl());
+        donation.setTransferNote(request.getTransferNote());
+        donation.setStatus("PENDING_VERIFICATION");
+
+        Donation saved = donationRepository.save(donation);
+        log.info("Manual transfer proof submitted for donation {}", transactionId);
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public DonationDto.DonationResponse verifyManualDonation(
+            String transactionId,
+            DonationDto.VerifyDonationRequest request,
+            String adminEmail
+    ) {
+        Donation donation = donationRepository.findByTransactionId(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Donasi tidak ditemukan dengan kode transaksi: " + transactionId));
+
+        if ("SUCCESS".equals(donation.getStatus())) {
+            return toResponse(donation);
+        }
+
+        donation.setVerifiedAt(LocalDateTime.now());
+        donation.setVerifiedBy(StringUtils.hasText(adminEmail) ? adminEmail : "admin@amaliah.id");
+        donation.setVerificationNote(request.getVerificationNote());
+
+        if (Boolean.TRUE.equals(request.getApproved())) {
+            donationRepository.save(donation);
+            Map<String, Object> payload = Map.of(
+                    "transactionId", "MAN-" + System.currentTimeMillis(),
+                    "paymentType", "MANUAL_TRANSFER",
+                    "additionalInfo", Map.of("orderId", transactionId),
+                    "amount", Map.of("value", donation.getAmount().toString())
+            );
+            processPaymentCallback(payload);
+            activityLogRepository.save(ActivityLog.builder()
+                    .actionType("VERIFIKASI_DONASI")
+                    .title("Verifikasi Transfer Manual Disetujui")
+                    .description("Donasi " + transactionId + " diverifikasi oleh " + donation.getVerifiedBy())
+                    .amount(donation.getAmount())
+                    .campaignId(donation.getCampaignId())
+                    .campaignTitle(donation.getCampaignTitle())
+                    .actorName(donation.getVerifiedBy())
+                    .iconType("check")
+                    .timestamp(LocalDateTime.now())
+                    .build());
+            Donation updated = donationRepository.findByTransactionId(transactionId).orElse(donation);
+            return toResponse(updated);
+        } else {
+            donation.setStatus("REJECTED");
+            Donation saved = donationRepository.save(donation);
+            activityLogRepository.save(ActivityLog.builder()
+                    .actionType("VERIFIKASI_DONASI")
+                    .title("Verifikasi Transfer Manual Ditolak")
+                    .description("Donasi " + transactionId + " ditolak oleh " + donation.getVerifiedBy()
+                            + (StringUtils.hasText(request.getVerificationNote()) ? " (" + request.getVerificationNote() + ")" : ""))
+                    .amount(donation.getAmount())
+                    .campaignId(donation.getCampaignId())
+                    .campaignTitle(donation.getCampaignTitle())
+                    .actorName(donation.getVerifiedBy())
+                    .iconType("alert")
+                    .timestamp(LocalDateTime.now())
+                    .build());
+            log.info("Manual donation {} rejected by {}", transactionId, donation.getVerifiedBy());
+            return toResponse(saved);
+        }
     }
 
     @Transactional
@@ -317,6 +408,11 @@ public class DonationService {
                 .qrCodeUrl(donation.getQrCodeUrl())
                 .vaNumber(donation.getVaNumber())
                 .paymentUrl(donation.getPaymentUrl())
+                .proofImageUrl(donation.getProofImageUrl())
+                .transferNote(donation.getTransferNote())
+                .verificationNote(donation.getVerificationNote())
+                .verifiedAt(donation.getVerifiedAt())
+                .verifiedBy(donation.getVerifiedBy())
                 .paidAt(donation.getPaidAt())
                 .expiresAt(donation.getExpiresAt())
                 .createdAt(donation.getCreatedAt())

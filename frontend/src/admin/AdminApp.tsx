@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import AdminLayout, { AdminMenuGroup, AdminMenuItem } from './components/AdminLayout';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminSubRekening from './pages/AdminSubRekening';
 import AdminPenerimaan from './pages/AdminPenerimaan';
 import AdminPenyaluran from './pages/AdminPenyaluran';
 import AdminProgram from './pages/AdminProgram';
@@ -13,6 +14,8 @@ import AdminPengadaan from './pages/AdminPengadaan';
 import AdminLaporan from './pages/AdminLaporan';
 import AdminPengaturan from './pages/AdminPengaturan';
 import AdminArtikel from './pages/AdminArtikel';
+import AdminArtikelKategori from './pages/AdminArtikelKategori';
+import AdminArtikelCreate from './pages/AdminArtikelCreate';
 import AdminChat from './pages/AdminChat';
 import {
   LayoutDashboard,
@@ -28,6 +31,8 @@ import {
   Settings,
   BookOpen,
   MessageSquare,
+  Tag,
+  PenSquare,
 } from 'lucide-react';
 
 const MENU_GROUPS: AdminMenuGroup[] = [
@@ -35,11 +40,12 @@ const MENU_GROUPS: AdminMenuGroup[] = [
   { id: 'finance', label: 'Dana & Program' },
   { id: 'distribution', label: 'Penyaluran' },
   { id: 'operations', label: 'Operasional' },
-  { id: 'system', label: 'Pengaturan' },
+  { id: 'articles', label: 'Artikel' },
 ];
 
 const MENU_ITEMS: AdminMenuItem[] = [
   { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'overview' },
+  { id: 'sub-rekening', label: 'Sub-Rekening & Mutasi', icon: Landmark, group: 'overview' },
   { id: 'laporan', label: 'Laporan & Transparansi', icon: FileText, group: 'overview' },
   { id: 'chat', label: 'Live Chat Donatur', icon: MessageSquare, group: 'overview' },
 
@@ -53,7 +59,10 @@ const MENU_ITEMS: AdminMenuItem[] = [
 
   { id: 'honor', label: 'Kepengurusan & Honor', icon: UserCog, group: 'operations' },
   { id: 'pengadaan', label: 'Pengadaan', icon: ShoppingCart, group: 'operations' },
-  { id: 'artikel', label: 'Artikel & Edukasi', icon: BookOpen, group: 'operations' },
+
+  { id: 'artikel', label: 'Daftar Artikel', icon: BookOpen, group: 'articles' },
+  { id: 'artikel-kategori', label: 'Kategori & Topik', icon: Tag, group: 'articles' },
+  { id: 'artikel-baru', label: 'Tambah Artikel', icon: PenSquare, group: 'articles' },
 
   { id: 'pengaturan', label: 'Pengaturan & Audit', icon: Settings, group: 'system' },
 ];
@@ -81,6 +90,8 @@ export default function AdminApp({ onExitAdmin }: { onExitAdmin?: () => void }) 
 
   const renderActivePage = () => {
     switch (activeAdminPage) {
+      case 'sub-rekening':
+        return <AdminSubRekening />;
       case 'chat':
         return <AdminChat />;
       case 'penerimaan':
@@ -101,6 +112,10 @@ export default function AdminApp({ onExitAdmin }: { onExitAdmin?: () => void }) 
         return <AdminPengadaan />;
       case 'artikel':
         return <AdminArtikel />;
+      case 'artikel-kategori':
+        return <AdminArtikelKategori />;
+      case 'artikel-baru':
+        return <AdminArtikelCreate />;
       case 'laporan':
         return <AdminLaporan />;
       case 'pengaturan':

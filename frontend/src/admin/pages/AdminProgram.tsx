@@ -20,17 +20,52 @@ import {
   AlertCircle,
   Banknote,
   Send,
+  Edit3,
+  Upload,
+  Loader2,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { api, ApiCampaign, ApiDisbursement, ApiDonation } from '../../services/api';
 import { useAppContext } from '../../context/AppContext';
+import { useAdminDetail } from '../components/AdminLayout';
 
 export default function AdminProgram() {
+  const { setDetailHeader } = useAdminDetail();
   const { campaigns, refreshData } = useAppContext();
   const [selectedProgram, setSelectedProgram] = useState<ApiCampaign | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isUploadingImg, setIsUploadingImg] = useState(false);
   const [isDisbursing, setIsDisbursing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('Semua');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 6;
+
+  useEffect(() => {
+    if (isEditing && selectedProgram) {
+      setDetailHeader({
+        title: `Edit Teks & Foto: ${selectedProgram.title}`,
+        subtitle: 'Perubahan langsung tampil di halaman program donatur',
+        backLabel: 'Kembali ke Detail Program',
+        onBack: () => setIsEditing(false),
+      });
+    } else if (selectedProgram && !isAdding) {
+      setDetailHeader({
+        title: selectedProgram.title,
+        subtitle: `SUB-REK-${String(selectedProgram.id).padStart(4, '0')} • ${selectedProgram.category}`,
+        backLabel: 'Kembali ke Program',
+        onBack: () => {
+          setSelectedProgram(null);
+          setIsDisbursing(false);
+          setIsEditing(false);
+        },
+      });
+    } else {
+      setDetailHeader(null);
+    }
+    return () => setDetailHeader(null);
+  }, [isAdding, isEditing, selectedProgram, setDetailHeader]);
 
   // Sub-account ledger data for selected program
   const [donations, setDonations] = useState<ApiDonation[]>([]);
@@ -140,7 +175,40 @@ export default function AdminProgram() {
     return matchCat && matchQuery;
   });
 
-  // Handle Save New Program
+  const openEditProgram = (prog: ApiCampaign) => {
+    setSelectedProgram(prog);
+    setFormData({
+      title: prog.title || '',
+      category: prog.category || 'Infaq Terikat',
+      targetAmount: String(prog.targetAmount || ''),
+      remainingDays: String(prog.remainingDays || 60),
+      organizer: prog.organizer || 'Yayasan Pesantren Amaliah',
+      location: prog.location || 'Kota Semarang & Jawa Tengah',
+      description: prog.description || '',
+      image: prog.image || '',
+      isUrgent: Boolean(prog.isUrgent),
+    });
+    setErrorMsg('');
+    setIsEditing(true);
+  };
+
+  const handleUploadProgramImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsUploadingImg(true);
+      const res = await api.storage.upload(file, 'campaigns');
+      if (res?.url) {
+        setFormData((prev) => ({ ...prev, image: res.url }));
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal mengunggah gambar banner.');
+    } finally {
+      setIsUploadingImg(false);
+    }
+  };
+
+  // Handle Save New or Updated Program
   const handleSaveProgram = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title || !formData.targetAmount) {
@@ -156,7 +224,7 @@ export default function AdminProgram() {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '');
 
-      await api.campaigns.create({
+      const payload = {
         title: formData.title,
         slug,
         category: formData.category,
@@ -167,21 +235,29 @@ export default function AdminProgram() {
         description: formData.description,
         image: formData.image,
         isUrgent: formData.isUrgent,
-      });
+      };
 
-      await refreshData();
-      setIsAdding(false);
-      setFormData({
-        title: '',
-        category: 'Infaq Terikat',
-        targetAmount: '',
-        remainingDays: '90',
-        organizer: 'Lembaga Infak amaliah Semarang',
-        location: 'Kota Semarang & Jawa Tengah',
-        description: '',
-        image: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=1200&q=80',
-        isUrgent: false,
-      });
+      if (isEditing && selectedProgram) {
+        const updated = await api.campaigns.update(selectedProgram.id, payload);
+        setSelectedProgram(updated);
+        await refreshData();
+        setIsEditing(false);
+      } else {
+        await api.campaigns.create(payload);
+        await refreshData();
+        setIsAdding(false);
+        setFormData({
+          title: '',
+          category: 'Infaq Terikat',
+          targetAmount: '',
+          remainingDays: '90',
+          organizer: 'Lembaga Infak amaliah Semarang',
+          location: 'Kota Semarang & Jawa Tengah',
+          description: '',
+          image: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=1200&q=80',
+          isUrgent: false,
+        });
+      }
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal menyimpan program baru');
     } finally {
@@ -243,30 +319,35 @@ export default function AdminProgram() {
     }
   };
 
-  // Screen 1: Add New Program / Sub-Rekening
-  if (isAdding) {
+  // Screen 1: Add / Edit Program (Text & Photo Editor)
+  if (isAdding || isEditing) {
     return (
-      <div className="p-6 bg-slate-50 min-h-full">
+      <div className="min-h-full space-y-4">
         <button
           onClick={() => {
             setIsAdding(false);
+            setIsEditing(false);
             setErrorMsg('');
           }}
-          className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-900 mb-6 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-600 hover:text-slate-800 hover:border-slate-300 transition-colors cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar Program
+          <ArrowLeft className="w-3.5 h-3.5" /> {isEditing ? 'Kembali ke Detail Program' : 'Kembali ke Daftar Program'}
         </button>
 
-        <div className="max-w-3xl bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-slate-200 bg-slate-50/50">
+        <div className={`${isEditing ? 'max-w-3xl mx-auto' : 'w-full'} bg-white rounded-2xl border border-slate-200/90 overflow-hidden`}>
+          <div className="p-6 border-b border-slate-100 bg-slate-50/40">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-700 flex items-center justify-center font-semibold">
                 <Building2 className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-slate-900">Buat Sub-Rekening / Tema Donasi Baru</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Setiap tema donasi otomatis memiliki sub-rekening kas terisolasi untuk transparansi donasi dan penyaluran.
+                <h2 className="text-lg font-semibold text-slate-700">
+                  {isEditing ? 'Edit Teks & Foto Program' : 'Buat Sub-Rekening / Tema Donasi Baru'}
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {isEditing
+                    ? 'Perbarui judul, deskripsi, target, atau unggah foto banner baru untuk halaman donatur.'
+                    : 'Setiap tema donasi otomatis memiliki sub-rekening kas terisolasi untuk transparansi donasi dan penyaluran.'}
                 </p>
               </div>
             </div>
@@ -371,15 +452,42 @@ export default function AdminProgram() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                URL Gambar Banner
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Foto Banner Program
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer">
+                  {isUploadingImg ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isUploadingImg ? 'Mengunggah...' : 'Upload Foto Baru'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleUploadProgramImage}
+                  />
+                </label>
+              </div>
+              {formData.image ? (
+                <img
+                  src={formData.image}
+                  alt="Preview Banner"
+                  className="w-full h-44 object-cover rounded-xl border border-slate-200 mb-2"
+                />
+              ) : (
+                <div className="w-full h-36 rounded-xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400 mb-2">
+                  <ImageIcon className="w-4 h-4 mr-1.5" /> Belum ada foto banner
+                </div>
+              )}
               <input
-                type="url"
+                type="text"
                 value={formData.image}
                 onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                placeholder="https://images.unsplash.com/..."
-                className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="Atau tempel URL gambar..."
+                className="w-full px-4 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-600"
               />
             </div>
 
@@ -419,17 +527,25 @@ export default function AdminProgram() {
             <div className="border-t border-slate-200 pt-4 flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setIsAdding(false)}
-                className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                onClick={() => {
+                  setIsAdding(false);
+                  setIsEditing(false);
+                }}
+                className="px-4 py-2 bg-white border border-slate-200 rounded-full text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                disabled={saving}
-                className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+                disabled={saving || isUploadingImg}
+                className="flex items-center gap-2 px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-full text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <Save className="w-4 h-4" /> {saving ? 'Menyimpan...' : 'Buka Sub-Rekening & Simpan'}
+                <Save className="w-4 h-4" />{' '}
+                {saving
+                  ? 'Menyimpan...'
+                  : isEditing
+                  ? 'Simpan Perubahan'
+                  : 'Buka Sub-Rekening & Simpan'}
               </button>
             </div>
           </form>
@@ -444,20 +560,19 @@ export default function AdminProgram() {
     const progress = selectedProgram.progressPercentage || 0;
 
     return (
-      <div className="p-6 bg-slate-50 min-h-full">
+      <div className="min-h-full space-y-4">
         <button
           onClick={() => {
             setSelectedProgram(null);
             setIsDisbursing(false);
             setErrorMsg('');
           }}
-          className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-900 mb-6 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-colors cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar Program
+          <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Program
         </button>
-
         {/* Header Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
+        <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden mb-6">
           <div className="p-6 border-b border-slate-200">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
               <div className="flex items-center gap-2.5">
@@ -468,17 +583,23 @@ export default function AdminProgram() {
                   {subRekCode}
                 </span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => openEditProgram(selectedProgram)}
+                  className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-emerald-700" /> Edit Teks & Foto
+                </button>
                 <button
                   onClick={() => setIsDisbursing(true)}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm"
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowUpRight className="w-4 h-4" /> Pencairan / Penyaluran Dana
                 </button>
               </div>
             </div>
 
-            <h2 className="text-2xl font-black text-slate-900 mb-2">{selectedProgram.title}</h2>
+            <h2 className="text-xl sm:text-2xl font-semibold text-slate-700 mb-2">{selectedProgram.title}</h2>
             <p className="text-slate-600 text-xs md:text-sm leading-relaxed mb-6 max-w-3xl">
               {selectedProgram.description}
             </p>
@@ -774,20 +895,22 @@ export default function AdminProgram() {
 
   // Screen 3: List of All Programs / Sub-Rekening
   return (
-    <div className="p-6 bg-slate-50 min-h-full">
+    <div className="min-h-full">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Sub-Rekening Program & Anggaran</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Kelola tema donasi, pantau buku kas sub-rekening, mutasi uang masuk/keluar, dan pencairan dana.
+          <h1 className="text-xl sm:text-2xl font-semibold text-slate-700 tracking-tight">
+            Sub-Rekening Program & Anggaran
+          </h1>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Kelola tema donasi, edit teks & foto program, pantau buku kas sub-rekening, serta pencairan dana.
           </p>
         </div>
         <div className="flex gap-3">
           <button
             onClick={() => setIsAdding(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-full text-xs font-semibold transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4 stroke-[3]" /> Buat Tema / Sub-Rekening Baru
+            <Plus className="w-3.5 h-3.5" /> Buat Program Baru
           </button>
         </div>
       </div>
@@ -797,22 +920,22 @@ export default function AdminProgram() {
         {/* Infak Card */}
         <div
           onClick={() => setCategoryFilter('Infak')}
-          className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+          className={`p-4 rounded-2xl border transition-colors cursor-pointer ${
             categoryFilter === 'Infak'
-              ? 'bg-emerald-50/80 border-emerald-500 shadow-sm ring-1 ring-emerald-500'
-              : 'bg-white border-slate-200 hover:border-emerald-300'
+              ? 'bg-emerald-50/70 border-emerald-400'
+              : 'bg-white border-slate-200/90 hover:border-emerald-300'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pilar Infak</span>
-            <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center">
+            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Pilar Infak</span>
+            <span className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-200/70 text-emerald-700 font-semibold text-xs flex items-center justify-center">
               {pillarStats.infak.count}
             </span>
           </div>
-          <div className="text-lg font-black text-slate-900 leading-tight">
+          <div className="text-lg font-semibold text-slate-700 leading-tight">
             Rp {pillarStats.infak.collected.toLocaleString('id-ID')}
           </div>
-          <span className="text-[10px] text-emerald-700 font-semibold mt-1 inline-block">
+          <span className="text-[10px] text-emerald-700 font-medium mt-1 inline-block">
             Santri, Pangan & Dakwah
           </span>
         </div>
@@ -820,22 +943,22 @@ export default function AdminProgram() {
         {/* Zakat Card */}
         <div
           onClick={() => setCategoryFilter('Zakat')}
-          className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+          className={`p-4 rounded-2xl border transition-colors cursor-pointer ${
             categoryFilter === 'Zakat'
-              ? 'bg-blue-50/80 border-blue-500 shadow-sm ring-1 ring-blue-500'
-              : 'bg-white border-slate-200 hover:border-blue-300'
+              ? 'bg-blue-50/70 border-blue-400'
+              : 'bg-white border-slate-200/90 hover:border-blue-300'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pilar Zakat</span>
-            <span className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center">
+            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Pilar Zakat</span>
+            <span className="w-7 h-7 rounded-full bg-blue-50 border border-blue-200/70 text-blue-700 font-semibold text-xs flex items-center justify-center">
               {pillarStats.zakat.count}
             </span>
           </div>
-          <div className="text-lg font-black text-slate-900 leading-tight">
+          <div className="text-lg font-semibold text-slate-700 leading-tight">
             Rp {pillarStats.zakat.collected.toLocaleString('id-ID')}
           </div>
-          <span className="text-[10px] text-blue-700 font-semibold mt-1 inline-block">
+          <span className="text-[10px] text-blue-700 font-medium mt-1 inline-block">
             Maal, Profesi & Fitrah
           </span>
         </div>
@@ -843,22 +966,22 @@ export default function AdminProgram() {
         {/* Sedekah Card */}
         <div
           onClick={() => setCategoryFilter('Sedekah')}
-          className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+          className={`p-4 rounded-2xl border transition-colors cursor-pointer ${
             categoryFilter === 'Sedekah'
-              ? 'bg-amber-50/80 border-amber-500 shadow-sm ring-1 ring-amber-500'
-              : 'bg-white border-slate-200 hover:border-amber-300'
+              ? 'bg-amber-50/70 border-amber-400'
+              : 'bg-white border-slate-200/90 hover:border-amber-300'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pilar Sedekah</span>
-            <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 font-bold text-xs flex items-center justify-center">
+            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Pilar Sedekah</span>
+            <span className="w-7 h-7 rounded-full bg-amber-50 border border-amber-200/70 text-amber-700 font-semibold text-xs flex items-center justify-center">
               {pillarStats.sedekah.count}
             </span>
           </div>
-          <div className="text-lg font-black text-slate-900 leading-tight">
+          <div className="text-lg font-semibold text-slate-700 leading-tight">
             Rp {pillarStats.sedekah.collected.toLocaleString('id-ID')}
           </div>
-          <span className="text-[10px] text-amber-700 font-semibold mt-1 inline-block">
+          <span className="text-[10px] text-amber-700 font-medium mt-1 inline-block">
             Subuh Berkah & Rutin
           </span>
         </div>
@@ -866,22 +989,22 @@ export default function AdminProgram() {
         {/* Wakaf Card */}
         <div
           onClick={() => setCategoryFilter('Wakaf')}
-          className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+          className={`p-4 rounded-2xl border transition-colors cursor-pointer ${
             categoryFilter === 'Wakaf'
-              ? 'bg-teal-50/80 border-teal-500 shadow-sm ring-1 ring-teal-500'
-              : 'bg-white border-slate-200 hover:border-teal-300'
+              ? 'bg-teal-50/70 border-teal-400'
+              : 'bg-white border-slate-200/90 hover:border-teal-300'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pilar Wakaf</span>
-            <span className="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 font-bold text-xs flex items-center justify-center">
+            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Pilar Wakaf</span>
+            <span className="w-7 h-7 rounded-full bg-teal-50 border border-teal-200/70 text-teal-700 font-semibold text-xs flex items-center justify-center">
               {pillarStats.wakaf.count}
             </span>
           </div>
-          <div className="text-lg font-black text-slate-900 leading-tight">
+          <div className="text-lg font-semibold text-slate-700 leading-tight">
             Rp {pillarStats.wakaf.collected.toLocaleString('id-ID')}
           </div>
-          <span className="text-[10px] text-teal-700 font-semibold mt-1 inline-block">
+          <span className="text-[10px] text-teal-700 font-medium mt-1 inline-block">
             Uang, Lahan & Gedung
           </span>
         </div>
@@ -890,24 +1013,24 @@ export default function AdminProgram() {
       {/* Filter and Search Bar */}
       <div className="flex flex-col md:flex-row gap-3 mb-6">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Cari tema donasi, kategori, atau lokasi..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-10 pr-4 py-2 text-xs bg-white border border-slate-200/90 rounded-full focus:outline-none focus:border-emerald-600"
           />
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
           {['Semua', 'Infak', 'Zakat', 'Sedekah', 'Wakaf'].map((cat) => (
             <button
               key={cat}
               onClick={() => setCategoryFilter(cat)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-2 rounded-full text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 categoryFilter === cat
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  ? 'bg-emerald-700 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200/90 hover:bg-slate-50'
               }`}
             >
               {cat}
@@ -917,38 +1040,38 @@ export default function AdminProgram() {
       </div>
 
       {/* Grid of Programs */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-        {filteredCampaigns.map((prog) => {
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+        {filteredCampaigns.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((prog) => {
           const subRekCode = `SUB-REK-${String(prog.id).padStart(4, '0')}`;
           return (
             <div
               key={prog.id}
               onClick={() => setSelectedProgram(prog)}
-              className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 hover:shadow-md hover:border-emerald-400 transition-all cursor-pointer flex flex-col justify-between group"
+              className="bg-white rounded-2xl border border-slate-200/90 p-5 hover:border-emerald-400 transition-colors cursor-pointer flex flex-col justify-between group"
             >
               <div>
                 <div className="flex justify-between items-start mb-3">
-                  <span className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md bg-emerald-50 text-emerald-700">
+                  <span className="px-2.5 py-0.5 text-[10px] font-medium rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                     {prog.category}
                   </span>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                  <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200/80">
                     {subRekCode}
                   </span>
                 </div>
-                <h3 className="text-base font-bold text-slate-900 mb-1 leading-snug group-hover:text-emerald-700 transition-colors">
+                <h3 className="text-sm font-semibold text-slate-700 mb-1 leading-snug group-hover:text-emerald-700 transition-colors">
                   {prog.title}
                 </h3>
-                <p className="text-xs text-slate-500 mb-4 line-clamp-2">{prog.description}</p>
+                <p className="text-xs text-slate-400 mb-4 line-clamp-2">{prog.description}</p>
 
-                <div className="mb-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <div className="mb-4 bg-slate-50/70 p-3 rounded-xl border border-slate-200/60">
                   <div className="flex justify-between items-end mb-1.5 text-xs">
-                    <span className="font-semibold text-slate-500">Saldo Terkumpul</span>
-                    <span className="font-bold text-emerald-700">
+                    <span className="font-medium text-slate-500">Saldo Terkumpul</span>
+                    <span className="font-semibold text-emerald-700">
                       Rp {prog.collectedAmount?.toLocaleString('id-ID')}
                       <span className="text-[10px] text-slate-400 font-normal"> / Rp {prog.targetAmount?.toLocaleString('id-ID')}</span>
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full bg-emerald-600 transition-all"
                       style={{ width: `${Math.min(100, prog.progressPercentage || 0)}%` }}
@@ -967,6 +1090,30 @@ export default function AdminProgram() {
           );
         })}
       </div>
+
+      {filteredCampaigns.length > pageSize && (
+        <div className="mt-6 flex justify-between items-center text-xs text-slate-500 bg-white border border-slate-200/90 rounded-2xl px-4 py-3">
+          <span>
+            Menampilkan {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredCampaigns.length)} dari {filteredCampaigns.length} program
+          </span>
+          <div className="flex gap-1.5">
+            <button
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Sebelumnya
+            </button>
+            <button
+              disabled={currentPage * pageSize >= filteredCampaigns.length}
+              onClick={() => setCurrentPage((p) => p + 1)}
+              className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Selanjutnya
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

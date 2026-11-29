@@ -3,12 +3,15 @@ package id.amaliah.backend.service;
 import id.amaliah.backend.dto.AuthDto;
 import id.amaliah.backend.exception.BadRequestException;
 import id.amaliah.backend.exception.ResourceNotFoundException;
+import id.amaliah.backend.model.ActivityLog;
 import id.amaliah.backend.model.Role;
 import id.amaliah.backend.model.User;
+import id.amaliah.backend.repository.ActivityLogRepository;
 import id.amaliah.backend.repository.UserRepository;
 import id.amaliah.backend.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -39,6 +42,9 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final RestTemplate restTemplate;
     private final EmailService emailService;
+
+    @Autowired(required = false)
+    private ActivityLogRepository activityLogRepository;
 
     @Value("${google.oauth.client-id:}")
     private String googleClientId;
@@ -125,6 +131,21 @@ public class AuthService {
         String token = jwtService.generateToken(extraClaims, user);
 
         log.info("User logged in successfully: {}", user.getEmail());
+
+        if (activityLogRepository != null && user.getRole() != null && user.getRole() != Role.DONATUR) {
+            try {
+                activityLogRepository.save(ActivityLog.builder()
+                        .actionType("STAFF_LOGIN")
+                        .title("Login Pengurus (" + user.getRole().name() + ")")
+                        .description(user.getName() + " (" + user.getEmail() + ") masuk ke portal pengurus.")
+                        .actorName(user.getName())
+                        .iconType("shield")
+                        .timestamp(java.time.LocalDateTime.now())
+                        .build());
+            } catch (Exception ex) {
+                log.warn("Gagal mencatat aktivitas login pengurus: {}", ex.getMessage());
+            }
+        }
 
         return AuthDto.AuthResponse.builder()
                 .token(token)

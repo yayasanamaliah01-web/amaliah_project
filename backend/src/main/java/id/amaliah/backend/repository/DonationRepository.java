@@ -12,6 +12,7 @@ import java.util.Optional;
 @Repository
 public interface DonationRepository extends JpaRepository<Donation, Long> {
     Optional<Donation> findByTransactionId(String transactionId);
+    List<Donation> findAllByOrderByCreatedAtDesc();
     List<Donation> findByCampaignIdOrderByCreatedAtDesc(Long campaignId);
     List<Donation> findByCampaignIdAndStatusOrderByCreatedAtDesc(Long campaignId, String status);
     List<Donation> findByStatusOrderByCreatedAtDesc(String status);

@@ -15,6 +15,10 @@ import {
   RefreshCw,
   Heart,
   Share2,
+  Upload,
+  Loader2,
+  Building2,
+  AlertCircle,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { api, ApiDonation } from '../services/api';
@@ -34,6 +38,49 @@ export default function InstruksiPembayaranPage() {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [activeAccordion, setActiveAccordion] = useState<string | null>('mbanking');
   const [countdown, setCountdown] = useState<number>(24 * 3600 - 15);
+  const [proofUrl, setProofUrl] = useState<string>(donation?.proofImageUrl || '');
+  const [transferNote, setTransferNote] = useState<string>(donation?.transferNote || '');
+  const [isUploadingProof, setIsUploadingProof] = useState(false);
+  const [isSubmittingProof, setIsSubmittingProof] = useState(false);
+
+  const handleUploadProofFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingProof(true);
+    setErrorMsg(null);
+    try {
+      const res = await api.storage.upload(file, 'donations');
+      if (res?.url) {
+        setProofUrl(res.url);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal mengunggah foto bukti transfer.');
+    } finally {
+      setIsUploadingProof(false);
+    }
+  };
+
+  const handleSubmitManualProof = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!donation || !proofUrl) {
+      setErrorMsg('Silakan unggah foto/screenshot bukti transfer terlebih dahulu.');
+      return;
+    }
+    setIsSubmittingProof(true);
+    setErrorMsg(null);
+    try {
+      const updated = await api.donations.submitManualProof(donation.transactionId, {
+        proofImageUrl: proofUrl,
+        transferNote: transferNote.trim() || undefined,
+        paymentChannel: donation.paymentChannel || 'BSI',
+      });
+      setDonation(updated);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal mengirim bukti transfer.');
+    } finally {
+      setIsSubmittingProof(false);
+    }
+  };
 
   // Ambil data transaksi dari API jika dibuka langsung dari URL
   const fetchDonation = async (silent = false) => {
@@ -334,6 +381,8 @@ export default function InstruksiPembayaranPage() {
                   <span className="font-semibold text-slate-800">
                     {donation.paymentMethod === 'QRIS'
                       ? 'QRIS Standar Nasional'
+                      : donation.paymentMethod === 'MANUAL_TRANSFER'
+                      ? 'Transfer Manual (Upload Bukti)'
                       : 'BSI Virtual Account'}
                   </span>
                 </div>
@@ -386,8 +435,137 @@ export default function InstruksiPembayaranPage() {
                 </div>
               )}
 
+              {/* KONTEN METODE: MANUAL TRANSFER + UPLOAD BUKTI */}
+              {donation.paymentMethod === 'MANUAL_TRANSFER' && (
+                <div className="pt-3 border-t border-slate-100 space-y-4">
+                  {/* Rekening Resmi Yayasan */}
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                      <Building2 className="w-4 h-4 text-emerald-700" />
+                      <span>Rekening Resmi Bank Syariah Indonesia (BSI)</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xl sm:text-2xl font-bold text-slate-900 tracking-wider">
+                        7711223344
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyText('7711223344', 'manual_rek')}
+                        className="flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-white hover:bg-emerald-50 px-3 py-1.5 rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                      >
+                        {copiedField === 'manual_rek' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedField === 'manual_rek' ? 'Tersalin' : 'Salin'}</span>
+                      </button>
+                    </div>
+                    <span className="text-[11px] text-slate-500 block">
+                      a.n. <strong>Yayasan Pesantren Amaliah Semarang</strong>
+                    </span>
+                  </div>
+
+                  {donation.status === 'PENDING_VERIFICATION' ? (
+                    <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-blue-900">
+                        <Clock className="w-4 h-4 text-blue-700 shrink-0" />
+                        <span>Bukti Transfer Terkirim — Menunggu Verifikasi Admin</span>
+                      </div>
+                      <p className="text-[11px] text-blue-800 leading-relaxed">
+                        Terima kasih. Bukti transfer Anda sudah masuk ke antrean verifikasi admin yayasan. Status donasi akan otomatis berubah setelah diverifikasi.
+                      </p>
+                      {donation.proofImageUrl && (
+                        <img
+                          src={donation.proofImageUrl}
+                          alt="Bukti Transfer"
+                          className="w-full max-h-56 object-contain rounded-xl border border-blue-200 bg-white"
+                        />
+                      )}
+                      {donation.transferNote && (
+                        <div className="text-[11px] text-blue-900 bg-white/80 px-3 py-2 rounded-lg border border-blue-100">
+                          Catatan: {donation.transferNote}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSubmitManualProof} className="space-y-3">
+                      {donation.status === 'REJECTED' && (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                          <div>
+                            <div className="font-bold">Bukti sebelumnya ditolak admin</div>
+                            <div className="text-[11px] mt-0.5">
+                              {donation.verificationNote || 'Silakan unggah ulang bukti transfer yang jelas.'}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          Unggah Bukti Transfer (JPG/PNG)
+                        </label>
+                        <label className="flex flex-col items-center justify-center w-full p-4 rounded-2xl border-2 border-dashed border-slate-200 hover:border-emerald-500 bg-slate-50/60 cursor-pointer transition-colors">
+                          {isUploadingProof ? (
+                            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Mengunggah ke Storage...</span>
+                            </div>
+                          ) : proofUrl ? (
+                            <div className="w-full space-y-2 text-center">
+                              <img
+                                src={proofUrl}
+                                alt="Preview Bukti Transfer"
+                                className="max-h-48 mx-auto rounded-xl border border-slate-200 object-contain bg-white"
+                              />
+                              <span className="text-[11px] font-semibold text-emerald-700 block">
+                                Klik untuk ganti gambar bukti transfer
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center gap-1 text-slate-500 text-xs">
+                              <Upload className="w-5 h-5 text-emerald-600" />
+                              <span className="font-semibold text-slate-700">Pilih Foto / Screenshot Struk</span>
+                              <span className="text-[10px] text-slate-400">Maksimal 20MB</span>
+                            </div>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleUploadProofFile}
+                          />
+                        </label>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Catatan Pengirim (Opsional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Contoh: Transfer dari BCA a.n. Budi Santoso"
+                          value={transferNote}
+                          onChange={(e) => setTransferNote(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-emerald-600 bg-white"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isSubmittingProof || isUploadingProof || !proofUrl}
+                        className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {isSubmittingProof ? 'Mengirim Bukti...' : 'Kirim Bukti Transfer untuk Verifikasi'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
+
               {/* KONTEN METODE: VIRTUAL ACCOUNT */}
-              {donation.paymentMethod !== 'QRIS' && (
+              {donation.paymentMethod === 'VIRTUAL_ACCOUNT' && (
                 <div className="pt-3 border-t border-slate-100 space-y-3.5">
                   <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
                     <span className="text-[11px] font-medium text-slate-500 block mb-1">
@@ -466,32 +644,34 @@ export default function InstruksiPembayaranPage() {
               </div>
             )}
 
-            {/* CTA Utama: Saya Sudah Bayar / Cek Status */}
-            <div className="space-y-2 pt-1">
-              <button
-                type="button"
-                onClick={handleManualCheck}
-                disabled={isChecking}
-                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {isChecking ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Mengecek Pembayaran...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Saya Sudah Bayar / Cek Status Pembayaran</span>
-                  </>
-                )}
-              </button>
+            {/* CTA Utama: Saya Sudah Bayar / Cek Status (untuk QRIS/VA Otomatis) */}
+            {donation.paymentMethod !== 'MANUAL_TRANSFER' && (
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleManualCheck}
+                  disabled={isChecking}
+                  className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {isChecking ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>Mengecek Pembayaran...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Saya Sudah Bayar / Cek Status Pembayaran</span>
+                    </>
+                  )}
+                </button>
 
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Sistem memantau pembayaran otomatis secara real-time</span>
+                <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>Sistem memantau pembayaran otomatis secara real-time</span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </main>

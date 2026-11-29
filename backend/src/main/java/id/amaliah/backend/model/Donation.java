@@ -62,6 +62,19 @@ public class Donation {
     @Column(columnDefinition = "TEXT")
     private String paymentUrl;
 
+    @Column(columnDefinition = "TEXT")
+    private String proofImageUrl;
+
+    @Column(columnDefinition = "TEXT")
+    private String transferNote;
+
+    @Column(columnDefinition = "TEXT")
+    private String verificationNote;
+
+    private LocalDateTime verifiedAt;
+
+    private String verifiedBy;
+
     private LocalDateTime paidAt;
 
     private LocalDateTime expiresAt;

@@ -83,6 +83,11 @@ export interface ApiDonation {
   qrCodeUrl?: string;
   vaNumber?: string;
   paymentUrl?: string;
+  proofImageUrl?: string;
+  transferNote?: string;
+  verificationNote?: string;
+  verifiedAt?: string;
+  verifiedBy?: string;
   paidAt?: string;
   expiresAt?: string;
   createdAt: string;
@@ -232,6 +237,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+    update: (id: number | string, data: any) =>
+      request<ApiCampaign>(`/campaigns/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
   },
   donations: {
     create: (data: {
@@ -253,6 +263,26 @@ export const api = {
     getByCampaign: (campaignId: number | string) =>
       request<ApiDonation[]>(`/donations/campaign/${campaignId}`),
     getRecent: () => request<ApiDonation[]>('/donations/recent'),
+    submitManualProof: (
+      transactionId: string,
+      data: { proofImageUrl: string; transferNote?: string; paymentChannel?: string }
+    ) =>
+      request<ApiDonation>(`/donations/${transactionId}/manual-proof`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    getAdminList: (status?: string) =>
+      request<ApiDonation[]>(
+        status ? `/donations/admin/list?status=${encodeURIComponent(status)}` : '/donations/admin/list'
+      ),
+    verifyManual: (
+      transactionId: string,
+      data: { approved: boolean; verificationNote?: string }
+    ) =>
+      request<ApiDonation>(`/donations/${transactionId}/verify`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
   },
   transparency: {
     getSummary: () => request<ApiPublicSummary>('/transparency/summary'),
@@ -379,5 +409,20 @@ export const api = {
       request<{ success: boolean; sessionId: string }>(`/chats/${sessionId}/read?role=${role || 'ADMIN'}`, {
         method: 'PUT',
       }),
+  },
+  admin: {
+    getAudit: () =>
+      request<{
+        staffAccounts: Array<{
+          id: number;
+          name: string;
+          email: string;
+          role: string;
+          phone?: string;
+          isActive?: boolean;
+          createdAt?: string;
+        }>;
+        activities: ApiActivityLog[];
+      }>('/admin/audit'),
   },
 };
