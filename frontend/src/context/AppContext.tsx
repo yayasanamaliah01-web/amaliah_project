@@ -7,8 +7,46 @@ import {
   ApiPublicSummary,
   ApiActivityLog,
   ApiBankMutation,
-  ApiLpj
+  ApiLpj,
+  ApiSiteContent,
 } from '../services/api';
+
+export const DEFAULT_SITE_CONTENT: ApiSiteContent = {
+  heroSlides: [
+    {
+      src: '/images/santri-hero.jpg',
+      alt: "Santri Tahfidz Qur'an Amaliah",
+      caption: "Santri Tahfidz Qur'an Amaliah",
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=1000&q=80',
+      alt: 'Pembinaan Karakter & Akhlak Santri',
+      caption: 'Pembinaan Karakter & Akhlak',
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&w=1000&q=80',
+      alt: "Pendidikan Al-Qur'an Terpadu",
+      caption: "Pendidikan Al-Qur'an Terpadu",
+    },
+  ],
+  impactSlides: [
+    {
+      src: 'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1000&q=80',
+      alt: 'Penyaluran Pendidikan & Santunan Anak Yatim Dhuafa',
+      caption: 'Pendidikan & Santunan Yatim Dhuafa',
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1593113565214-80afcb4dd16c?auto=format&fit=crop&w=1000&q=80',
+      alt: 'Program Pemberdayaan Sosial & Bantuan Pangan',
+      caption: 'Bantuan Pangan & Sosial',
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=1000&q=80',
+      alt: 'Aksi Peduli & Kemandirian Umat',
+      caption: 'Aksi Peduli & Kemandirian Umat',
+    },
+  ],
+};
 
 export type TaskStatus = 'Menunggu Laporan' | 'Menunggu Persetujuan' | 'Selesai';
 
@@ -44,6 +82,8 @@ interface AppContextType {
   activities: ApiActivityLog[];
   mutations: ApiBankMutation[];
   lpjReports: ApiLpj[];
+  siteContent: ApiSiteContent;
+  setSiteContent: React.Dispatch<React.SetStateAction<ApiSiteContent>>;
   isLoadingData: boolean;
   refreshAllData: () => Promise<void>;
   refreshData: () => Promise<void>;
@@ -86,6 +126,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activities, setActivities] = useState<ApiActivityLog[]>([]);
   const [mutations, setMutations] = useState<ApiBankMutation[]>([]);
   const [lpjReports, setLpjReports] = useState<ApiLpj[]>([]);
+  const [siteContent, setSiteContent] = useState<ApiSiteContent>(DEFAULT_SITE_CONTENT);
   const [isLoadingData, setIsLoadingData] = useState<boolean>(false);
 
   // Default tasks for penyalur
@@ -128,12 +169,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshAllData = useCallback(async () => {
     setIsLoadingData(true);
     try {
-      const [cRes, sRes, aRes, mRes, lRes] = await Promise.allSettled([
+      const [cRes, sRes, aRes, mRes, lRes, scRes] = await Promise.allSettled([
         api.campaigns.getAll(),
         api.transparency.getSummary(),
         api.transparency.getActivities(),
         api.transparency.getMutations(),
         api.lpj.getAll(),
+        api.siteContent.get(),
       ]);
 
       if (cRes.status === 'fulfilled') setCampaigns(cRes.value);
@@ -141,6 +183,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (aRes.status === 'fulfilled') setActivities(aRes.value);
       if (mRes.status === 'fulfilled') setMutations(mRes.value);
       if (lRes.status === 'fulfilled') setLpjReports(lRes.value);
+      if (scRes.status === 'fulfilled' && scRes.value) {
+        setSiteContent({
+          heroSlides: scRes.value.heroSlides?.length
+            ? scRes.value.heroSlides
+            : DEFAULT_SITE_CONTENT.heroSlides,
+          impactSlides: scRes.value.impactSlides?.length
+            ? scRes.value.impactSlides
+            : DEFAULT_SITE_CONTENT.impactSlides,
+        });
+      }
     } catch (err) {
       console.error('Error fetching backend data:', err);
     } finally {
@@ -303,6 +355,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activities,
         mutations,
         lpjReports,
+        siteContent,
+        setSiteContent,
         isLoadingData,
         refreshAllData,
         refreshData: refreshAllData,

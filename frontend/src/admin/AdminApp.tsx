@@ -17,6 +17,7 @@ import AdminArtikel from './pages/AdminArtikel';
 import AdminArtikelKategori from './pages/AdminArtikelKategori';
 import AdminArtikelCreate from './pages/AdminArtikelCreate';
 import AdminChat from './pages/AdminChat';
+import AdminTampilan from './pages/AdminTampilan';
 import {
   LayoutDashboard,
   Receipt,
@@ -33,6 +34,7 @@ import {
   MessageSquare,
   Tag,
   PenSquare,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 const MENU_GROUPS: AdminMenuGroup[] = [
@@ -48,6 +50,7 @@ const MENU_ITEMS: AdminMenuItem[] = [
   { id: 'sub-rekening', label: 'Sub-Rekening & Mutasi', icon: Landmark, group: 'overview' },
   { id: 'laporan', label: 'Laporan & Transparansi', icon: FileText, group: 'overview' },
   { id: 'chat', label: 'Live Chat Donatur', icon: MessageSquare, group: 'overview' },
+  { id: 'tampilan', label: 'Foto Landing Page', icon: ImageIcon, group: 'overview' },
 
   { id: 'penerimaan', label: 'Penerimaan Dana', icon: Receipt, group: 'finance' },
   { id: 'program', label: 'Program & Anggaran', icon: Calendar, group: 'finance' },
@@ -118,6 +121,8 @@ export default function AdminApp({ onExitAdmin }: { onExitAdmin?: () => void }) 
         return <AdminArtikelCreate />;
       case 'laporan':
         return <AdminLaporan />;
+      case 'tampilan':
+        return <AdminTampilan />;
       case 'pengaturan':
         return <AdminPengaturan />;
       case 'dashboard':

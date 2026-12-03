@@ -46,6 +46,17 @@ export interface AuthResponse {
   phone?: string;
 }
 
+export interface SiteSlide {
+  src: string;
+  alt: string;
+  caption?: string;
+}
+
+export interface ApiSiteContent {
+  heroSlides: SiteSlide[];
+  impactSlides: SiteSlide[];
+}
+
 export interface ApiCampaign {
   id: number;
   title: string;
@@ -410,7 +421,15 @@ export const api = {
         method: 'PUT',
       }),
   },
+  siteContent: {
+    get: () => request<ApiSiteContent>('/site-content'),
+  },
   admin: {
+    updateSiteContent: (data: ApiSiteContent) =>
+      request<ApiSiteContent>('/admin/site-content', {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
     getAudit: () =>
       request<{
         staffAccounts: Array<{

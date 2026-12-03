@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Search, User, MessageCircle, LayoutDashboard } from 'lucide-react';
+import { User, MessageCircle, LayoutDashboard, Menu, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 
 export default function Header({
   isLoggedIn,
@@ -14,25 +15,67 @@ export default function Header({
   onLogout: () => void;
 }) {
   const [isScrolled, setIsScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState('hero');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const isRootPath = location.pathname === '/' || location.pathname === '';
 
+  const sectionNavItems = [
+    { id: 'hero', label: 'Beranda' },
+    { id: 'about', label: 'Tentang Kami' },
+    { id: 'pilihan-berbagi', label: 'Pilihan Berbagi' },
+    { id: 'laporan', label: 'Laporan' },
+    { id: 'struktur-organisasi', label: 'Struktur' },
+    { id: 'kontak', label: 'Kontak' },
+  ];
+
+  const scrollToSection = (sectionId: string) => {
+    setActiveSection(sectionId);
+    setIsMobileMenuOpen(false);
+    if (!isRootPath) {
+      navigate('/');
+      setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      return;
+    }
+    setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobileMenuOpen]);
+
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 10);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+      if (!isRootPath) return;
 
-  const navLinkStyle = ({ isActive }: { isActive: boolean }) =>
-    `text-sm font-medium transition-colors ${
-      isActive ? 'text-emerald-700 font-semibold' : 'text-slate-600 hover:text-emerald-700'
-    }`;
+      const offset = 120;
+      let current = 'hero';
+      for (const item of sectionNavItems) {
+        const el = document.getElementById(item.id);
+        if (el && el.getBoundingClientRect().top <= offset) {
+          current = item.id;
+        }
+      }
+      setActiveSection(current);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isRootPath]);
 
   return (
-    <header
+    <>
+      <header
       className={`w-full sticky top-0 z-50 transition-all duration-200 ${
         isScrolled
           ? 'bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs'
@@ -56,41 +99,25 @@ export default function Header({
             </span>
           </Link>
 
-          {/* Search Bar (Desktop) */}
-          <div className="hidden md:flex flex-1 max-w-xl relative ml-4 items-center h-9">
-            <Search className="w-4 h-4 absolute left-3.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Cari infak, zakat, sedekah, wakaf..."
-              className="w-full h-full pl-10 pr-4 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full text-sm focus:border-emerald-500 focus:bg-white outline-none transition-colors"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  navigate('/programs');
-                }
-              }}
-            />
-          </div>
-
-          {/* Desktop Nav - 4 Pilar Utama: Infak, Zakat, Sedekah, Wakaf */}
+          {/* Desktop Nav - Sesuai Section Landing Page */}
           <nav className="hidden md:flex items-center gap-5 lg:gap-6 flex-shrink-0">
-            <NavLink to="/" className={navLinkStyle} end>
-              Beranda
-            </NavLink>
-            <NavLink to="/infak" className={navLinkStyle}>
-              Infak
-            </NavLink>
-            <NavLink to="/zakat" className={navLinkStyle}>
-              Zakat
-            </NavLink>
-            <NavLink to="/sedekah" className={navLinkStyle}>
-              Sedekah
-            </NavLink>
-            <NavLink to="/wakaf" className={navLinkStyle}>
-              Wakaf
-            </NavLink>
-            <NavLink to="/advisor" className={navLinkStyle}>
-              Konsultasi
-            </NavLink>
+            {sectionNavItems.map((item) => {
+              const isActive = isRootPath && activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => scrollToSection(item.id)}
+                  className={`text-sm transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-emerald-700 font-semibold'
+                      : 'text-slate-600 font-medium hover:text-emerald-700'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
 
             <div className="w-px h-6 bg-slate-200 mx-2"></div>
 
@@ -139,41 +166,134 @@ export default function Header({
             )}
           </nav>
 
-          {/* Mobile Right Controls (Pojok Kanan Atas - Hanya Muncul di Root Path) */}
-          <div className="flex md:hidden flex-1 items-center justify-end gap-2">
-            <NavLink
-              to="/advisor"
-              className={({ isActive }) =>
-                `p-2 rounded-full flex-shrink-0 ${
-                  isActive ? 'text-emerald-700 bg-emerald-50' : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-50'
-                }`
-              }
-              title="Konsultasi"
+          {/* Mobile Right Controls (Hamburger Menu) */}
+          <div className="flex md:hidden flex-1 items-center justify-end">
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Buka menu navigasi"
+              className="p-2 rounded-xl text-slate-700 hover:text-emerald-700 hover:bg-slate-100 transition-colors cursor-pointer flex-shrink-0"
             >
-              <MessageCircle className="w-5 h-5 stroke-[1.5]" />
-            </NavLink>
-
-            {isRootPath && (
-              isLoggedIn ? (
-                <Link
-                  to="/dashboard"
-                  className="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2 rounded-full flex items-center gap-1.5 shadow-2xs transition-all flex-shrink-0"
-                >
-                  <LayoutDashboard className="w-3.5 h-3.5" />
-                  <span>Dashboard</span>
-                </Link>
-              ) : (
-                <Link
-                  to="/login"
-                  className="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4.5 py-2 rounded-full flex-shrink-0 shadow-2xs transition-all"
-                >
-                  Masuk
-                </Link>
-              )
-            )}
+              <Menu className="w-5 h-5" />
+            </button>
           </div>
         </div>
       </div>
     </header>
+
+    {/* Full-Height Smooth Mobile Sidebar */}
+    <AnimatePresence>
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true">
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm touch-none"
+          />
+
+          {/* Full-Height Slide-Over Sidebar */}
+          <motion.aside
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'tween', duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed top-0 right-0 h-[100dvh] w-72 max-w-[82vw] bg-white border-l border-slate-200 flex flex-col justify-between z-10 will-change-transform"
+          >
+            {/* Sidebar Header (Close Button Only) */}
+            <div className="px-4 h-14 flex items-center justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                aria-label="Tutup menu"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Sidebar Nav Items */}
+            <nav className="flex-1 overflow-y-auto px-4 py-5 space-y-1">
+              {sectionNavItems.map((item) => {
+                const isActive = isRootPath && activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => scrollToSection(item.id)}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-emerald-50 text-emerald-700 font-semibold'
+                        : 'text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-800'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+
+              <div className="my-3 border-t border-slate-200/80" />
+
+              <Link
+                to="/advisor"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 text-emerald-600" />
+                <span>Konsultasi Amaliah AI</span>
+              </Link>
+            </nav>
+
+            {/* Sidebar Bottom Actions */}
+            <div className="p-4 border-t border-slate-200/80 space-y-2 shrink-0 bg-slate-50/50">
+              {isLoggedIn ? (
+                <>
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <LayoutDashboard className="w-4 h-4" />
+                    <span>Dashboard</span>
+                  </Link>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      to="/profile"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="py-2 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5"
+                    >
+                      <User className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Akun Saya</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        onLogout();
+                      }}
+                      className="py-2 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-rose-600 cursor-pointer"
+                    >
+                      Keluar
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center transition-colors"
+                >
+                  Masuk ke Akun
+                </Link>
+              )}
+            </div>
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>
+    </>
   );
 }

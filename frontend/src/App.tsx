@@ -33,6 +33,7 @@ import AdminLogin from './admin/pages/AdminLogin';
 import PembayaranPage from './pages/Pembayaran';
 import InstruksiPembayaranPage from './pages/InstruksiPembayaran';
 import GoogleCallback from './pages/GoogleCallback';
+import ZakatModal from './components/ZakatModal';
 import { useAppContext } from './context/AppContext';
 
 // Wrappers for routes with dynamic URL params
@@ -60,6 +61,7 @@ export default function App() {
   const location = useLocation();
 
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
+  const [isZakatModalOpen, setIsZakatModalOpen] = useState(false);
 
   const isLoggedIn = userRole !== 'guest';
   const pathname = location.pathname;
@@ -97,6 +99,10 @@ export default function App() {
 
   // Helper legacy navigation
   const handleNavigatePage = (page: string) => {
+    if (page === 'zakat') {
+      setIsZakatModalOpen(true);
+      return;
+    }
     const routeMap: Record<string, string> = {
       home: '/',
       dashboard: '/dashboard',
@@ -293,6 +299,10 @@ export default function App() {
       {isLoggedIn && !hideBottomNav && (
         <MobileDock />
       )}
+      <ZakatModal
+        isOpen={isZakatModalOpen}
+        onClose={() => setIsZakatModalOpen(false)}
+      />
     </div>
   );
 }

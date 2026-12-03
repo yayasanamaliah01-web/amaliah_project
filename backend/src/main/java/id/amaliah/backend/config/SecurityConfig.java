@@ -50,8 +50,8 @@ public class SecurityConfig {
                                 "/error"
                         ).permitAll()
 
-                        // 2. Transparansi publik (read-only)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/transparency/**").permitAll()
+                        // 2. Transparansi & konten landing publik (read-only)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/transparency/**", "/api/v1/site-content/**").permitAll()
 
                         // 3. Donasi & Audit Admin
                         .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "BENDAHARA")

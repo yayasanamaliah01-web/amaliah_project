@@ -3,20 +3,23 @@ import { MessageCircle } from 'lucide-react';
 import Hero from '../components/Hero';
 import Features from '../components/Features';
 import DistributionMap from '../components/DistributionMap';
-import Articles from '../components/Articles';
-import Programs from '../components/Programs';
 import CategoryGrid from '../components/CategoryGrid';
 import RecentActivities from '../components/RecentActivities';
+import TrustAndGovernance from '../components/TrustAndGovernance';
+import OrganizationStructure from '../components/OrganizationStructure';
+import ContactLocation from '../components/ContactLocation';
 
 export default function HomePage({ openCheckout, setActivePage }: { openCheckout: () => void, setActivePage: (page: string) => void }) {
   return (
     <>
       <Hero openCheckout={openCheckout} setActivePage={setActivePage} />
+      <TrustAndGovernance />
       <CategoryGrid setActivePage={setActivePage} />
+      <DistributionMap setActivePage={setActivePage} />
       <RecentActivities setActivePage={setActivePage} />
       <Features />
-      <DistributionMap />
-      <Articles />
+      <OrganizationStructure />
+      <ContactLocation />
 
       {/* Floating Chat Button */}
       <button 

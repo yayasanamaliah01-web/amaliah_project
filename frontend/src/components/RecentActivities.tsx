@@ -1,228 +1,326 @@
-import React from 'react';
-import { motion } from 'motion/react';
-import { Calendar, MapPin, ArrowRight, CheckCircle2, ArrowDownLeft, ArrowUpRight, FileText, Landmark } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  MapPin,
+  ArrowRight,
+  FileText,
+  X,
+  Users,
+  Calendar,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import type { ApiLpj } from '../services/api';
+import SafeImage from './SafeImage';
+import { fadeUpItem, staggerContainer, VIEWPORT_CONFIG } from '../utils/landingMotion';
+
+const headerContainer = staggerContainer(0.08, 0.03);
+const cardsContainer = staggerContainer(0.11, 0.12);
+const itemVariant = fadeUpItem(14, 0.55);
 
 export default function RecentActivities({ setActivePage }: { setActivePage: (page: string) => void }) {
-  const { lpjReports, activities, mutations, summary } = useAppContext();
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1, delayChildren: 0.1 },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 15 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } },
-  };
+  const { lpjReports } = useAppContext();
+  const [selectedReport, setSelectedReport] = useState<ApiLpj | null>(null);
 
   const displayReports = lpjReports.slice(0, 3);
+  const gridColsClass =
+    displayReports.length === 1
+      ? 'grid-cols-1 max-w-2xl'
+      : displayReports.length === 2
+      ? 'grid-cols-1 lg:grid-cols-2'
+      : 'grid-cols-1 lg:grid-cols-3';
+
+  useEffect(() => {
+    if (!selectedReport) return;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedReport(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedReport]);
+
+  const getPhotos = (urls?: string) =>
+    urls
+      ? urls
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean)
+      : [];
 
   return (
-    <section className="bg-slate-50 py-12 md:py-16 border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        {/* BANK TRANSPARENCY LIVE TICKER BAR */}
-        {summary && (
-          <div className="mb-10 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-5">
-            <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-emerald-100/80 flex items-center justify-center text-emerald-700 shadow-xs">
-                <Landmark className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Rekonsiliasi Kas Bank
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> {summary.bankName}
-                  </span>
-                </div>
-                <div className="text-base sm:text-lg font-bold text-slate-800 mt-0.5">
-                  Saldo Rekening: Rp {summary.currentLiveBankBalance.toLocaleString('id-ID')}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-5 w-full md:w-auto text-center md:text-right border-t md:border-t-0 pt-3.5 md:pt-0 border-slate-100">
-              <div>
-                <div className="text-[10px] font-medium uppercase text-slate-400">Total Donasi Masuk</div>
-                <div className="text-xs sm:text-sm font-semibold text-emerald-700">
-                  Rp {summary.totalDonationsCollected.toLocaleString('id-ID')}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-medium uppercase text-slate-400">Total Tersalurkan</div>
-                <div className="text-xs sm:text-sm font-semibold text-slate-700">
-                  Rp {summary.totalFundsDisbursed.toLocaleString('id-ID')}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-medium uppercase text-slate-400">LPJ Terbit</div>
-                <div className="text-xs sm:text-sm font-semibold text-slate-700">
-                  {summary.totalLpjPublished} Dokumen
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Section Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 md:mb-10 gap-3 sm:gap-4">
+    <>
+      <section id="laporan" className="scroll-mt-16 bg-white py-20 sm:py-28 lg:min-h-[calc(100dvh-4rem)] flex items-center border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          {/* Clean Staggered Section Header */}
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-50px' }}
-            className="flex-1 min-w-0 w-full"
+            variants={headerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={VIEWPORT_CONFIG}
+            className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8"
           >
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 border border-emerald-100 text-xs font-semibold text-emerald-800 rounded-lg">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Transparansi Penyaluran</span>
-              </div>
-              <h2 className="text-lg md:text-xl font-bold text-slate-800 tracking-tight break-words">
-                Laporan LPJ & Aktivitas Live
-              </h2>
-              <p className="text-xs text-slate-500 max-w-xl font-normal leading-relaxed">
-                Setiap rupiah infak diaudit dan dapat ditelusuri rincian penyalurannya secara transparan.
-              </p>
+            <div className="max-w-xl space-y-1">
+              <motion.span
+                variants={itemVariant}
+                className="inline-block text-xs font-semibold uppercase tracking-wider text-emerald-700"
+              >
+                Transparansi Penyaluran
+              </motion.span>
+              <motion.h2
+                variants={itemVariant}
+                className="font-['Poppins',sans-serif] text-xl sm:text-2xl lg:text-3xl font-semibold text-slate-800 leading-tight tracking-tight"
+              >
+                Laporan Penyaluran &amp; Aktivitas
+              </motion.h2>
+              <motion.p
+                variants={itemVariant}
+                className="text-xs sm:text-sm text-slate-600 leading-relaxed"
+              >
+                Dokumentasi penyaluran amanah yang tercatat dan dapat ditelusuri oleh para donatur.
+              </motion.p>
             </div>
+
+            <motion.button
+              variants={itemVariant}
+              type="button"
+              onClick={() => setActivePage('impact')}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition-colors group cursor-pointer shrink-0 self-start sm:self-auto"
+            >
+              <span>Lihat Semua Laporan</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </motion.button>
           </motion.div>
-          <motion.button
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            onClick={() => setActivePage('impact')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors group cursor-pointer shrink-0 pt-1 sm:pt-0"
+
+          {/* Compact, Clean Minimalist Cards (Horizontal Row on Mobile, Grid on Desktop) */}
+          <motion.div
+            variants={cardsContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={VIEWPORT_CONFIG}
+            className={`flex overflow-x-auto scrollbar-hide snap-x snap-mandatory gap-3 pb-1 lg:grid ${gridColsClass} lg:gap-5`}
           >
-            <span>Lihat Semua LPJ & Laporan</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-          </motion.button>
-        </div>
+            {displayReports.length > 0 ? (
+              displayReports.map((report) => {
+                const photos = getPhotos(report.documentationUrls);
+                const firstPhoto = photos[0] || '';
 
-        {/* 3 LPJ Reports Cards */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-50px' }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6"
-        >
-          {displayReports.length > 0 ? (
-            displayReports.map((report) => {
-              const photos = report.documentationUrls ? report.documentationUrls.split(',') : [];
-              const firstPhoto = photos[0] || 'https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?w=800';
-
-              return (
-                <motion.div
-                  variants={itemVariants}
-                  key={report.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden hover:shadow-md hover:border-emerald-200 transition-all duration-300 group cursor-pointer flex flex-col"
-                  onClick={() => setActivePage('impact')}
-                >
-                  <div className="aspect-[4/3] relative overflow-hidden bg-slate-100">
-                    <img
-                      src={firstPhoto}
-                      alt={report.title}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-xs">
-                      <FileText className="w-3 h-3 text-emerald-600" /> {report.lpjNumber}
-                    </div>
-                  </div>
-                  <div className="p-5 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="font-semibold text-sm md:text-base text-slate-800 mb-1.5 line-clamp-2 leading-snug group-hover:text-emerald-700 transition-colors">
-                        {report.title}
-                      </h3>
-                      <p className="text-xs text-slate-500 line-clamp-2 mb-3.5 font-normal">
-                        {report.summary}
-                      </p>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500 font-normal">
-                        <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                        <span className="truncate">{report.location || 'Semarang'}</span>
-                      </div>
+                return (
+                  <motion.div
+                    key={report.id}
+                    variants={itemVariant}
+                    onClick={() => setSelectedReport(report)}
+                    className="w-[240px] sm:w-[260px] lg:w-auto shrink-0 snap-start bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-300 overflow-hidden transition-colors group cursor-pointer flex flex-col lg:flex-row"
+                  >
+                    <div className="w-full lg:w-44 h-28 lg:h-auto shrink-0 relative overflow-hidden bg-slate-100">
+                      <SafeImage
+                        src={firstPhoto}
+                        alt={report.title}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
                     </div>
 
-                    <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between">
-                      <div>
-                        <div className="text-[9px] font-medium text-slate-400 uppercase tracking-wider mb-0.5">
-                          Dana Tersalurkan
+                    <div className="p-3.5 lg:p-5 flex-1 flex flex-col justify-between gap-2.5 lg:gap-3 min-w-0">
+                      <div className="space-y-1 lg:space-y-1.5">
+                        <div className="inline-flex items-center gap-1 text-[10px] lg:text-[11px] font-medium text-emerald-700">
+                          <FileText className="w-3 h-3 lg:w-3.5 lg:h-3.5 shrink-0" />
+                          <span>{report.lpjNumber}</span>
                         </div>
-                        <div className="text-xs md:text-sm font-semibold text-emerald-700">
-                          Rp {report.totalSpent.toLocaleString('id-ID')}
-                        </div>
+                        <h3 className="font-semibold text-xs sm:text-sm lg:text-base text-slate-800 line-clamp-2 leading-snug group-hover:text-emerald-700 transition-colors">
+                          {report.title}
+                        </h3>
+                        <p className="hidden lg:block text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                          {report.summary}
+                        </p>
                       </div>
-                      <div className="w-7 h-7 rounded-full bg-slate-50 flex items-center justify-center group-hover:bg-emerald-50 transition-colors">
-                        <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600" />
+
+                      <div className="pt-2 lg:pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] lg:text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1 min-w-0">
+                          <MapPin className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-600 shrink-0" />
+                          <span className="truncate">{report.location || 'Jakarta Timur'}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 shrink-0">
+                          <span>Detail</span>
+                          <ArrowRight className="w-3 h-3 lg:w-3.5 lg:h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        </span>
                       </div>
                     </div>
-                  </div>
-                </motion.div>
-              );
-            })
-          ) : (
-            <div className="col-span-3 text-center py-10 text-slate-400 text-sm">
-              Memuat data laporan pertanggungjawaban...
-            </div>
-          )}
-        </motion.div>
-
-        {/* LIVE STREAM MUTATIONS TICKER */}
-        {activities.length > 0 && (
-          <div className="mt-8 md:mt-10 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-3.5">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
-                <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                  Live Feed Transparansi & Mutasi
-                </h4>
+                  </motion.div>
+                );
+              })
+            ) : (
+              <div className="col-span-full text-center py-8 text-slate-400 text-sm">
+                Memuat data laporan penyaluran...
               </div>
-              <span className="text-[10px] sm:text-[11px] text-slate-400 font-normal">Real-time update</span>
-            </div>
+            )}
+          </motion.div>
+        </div>
+      </section>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {activities.slice(0, 4).map((act) => (
-                <div
-                  key={act.id}
-                  className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs overflow-hidden"
+      {/* Detail Laporan Modal */}
+      <AnimatePresence>
+        {selectedReport && (
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lpj-modal-title"
+          >
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setSelectedReport(null)}
+              className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+            />
+
+            {/* Modal Container */}
+            <motion.div
+              initial={{ opacity: 0, y: 24, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.98 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200/90 max-h-[90vh] flex flex-col overflow-hidden"
+            >
+              {/* Mobile drag handle */}
+              <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+                <div className="w-10 h-1 rounded-full bg-slate-200" />
+              </div>
+
+              {/* Sticky Modal Header */}
+              <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0 bg-white">
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span>{selectedReport.lpjNumber}</span>
+                  {selectedReport.status && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/70 text-[11px] font-medium text-emerald-700">
+                      {selectedReport.status}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedReport(null)}
+                  aria-label="Tutup detail laporan"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                        act.actionType === 'DONASI_MASUK'
-                          ? 'bg-emerald-100/80 text-emerald-700'
-                          : 'bg-blue-100/80 text-blue-700'
-                      }`}
-                    >
-                      {act.actionType === 'DONASI_MASUK' ? (
-                        <ArrowDownLeft className="w-3.5 h-3.5" />
-                      ) : (
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium text-xs text-slate-800 truncate">{act.title}</div>
-                      <div className="text-[10px] text-slate-500 truncate">{act.description}</div>
+                  <X className="w-4.5 h-4.5" />
+                </button>
+              </div>
+
+              {/* Scrollable Content */}
+              <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+                {/* Main Documentation Image */}
+                <div className="aspect-[16/9] rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-100">
+                  <SafeImage
+                    src={getPhotos(selectedReport.documentationUrls)[0] || ''}
+                    alt={selectedReport.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                {/* Title & Full Summary */}
+                <div className="space-y-2">
+                  {selectedReport.campaignTitle && (
+                    <span className="inline-block text-xs font-semibold text-emerald-700">
+                      {selectedReport.campaignTitle}
+                    </span>
+                  )}
+                  <h3
+                    id="lpj-modal-title"
+                    className="text-lg sm:text-xl font-bold text-slate-800 leading-snug"
+                  >
+                    {selectedReport.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {selectedReport.summary}
+                  </p>
+                </div>
+
+                {/* Clean Info Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="rounded-xl p-3.5 bg-slate-50/70 border border-slate-200/80 flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Lokasi Penyaluran</div>
+                      <div className="text-xs sm:text-sm font-semibold text-slate-800">
+                        {selectedReport.location || 'Jakarta Timur'}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0 pl-1">
-                    <span
-                      className={`font-semibold text-xs whitespace-nowrap ${
-                        act.actionType === 'DONASI_MASUK' ? 'text-emerald-700' : 'text-blue-700'
-                      }`}
-                    >
-                      {act.actionType === 'DONASI_MASUK' ? '+' : '-'} Rp {act.amount?.toLocaleString('id-ID')}
-                    </span>
+
+                  <div className="rounded-xl p-3.5 bg-slate-50/70 border border-slate-200/80 flex items-start gap-2.5">
+                    <Users className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Penerima Manfaat</div>
+                      <div className="text-xs sm:text-sm font-semibold text-slate-800">
+                        {selectedReport.beneficiaryCount
+                          ? `${selectedReport.beneficiaryCount.toLocaleString('id-ID')} Penerima`
+                          : 'Terverifikasi'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl p-3.5 bg-slate-50/70 border border-slate-200/80 flex items-start gap-2.5">
+                    <UserCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Disusun Oleh</div>
+                      <div className="text-xs sm:text-sm font-semibold text-slate-800">
+                        {selectedReport.preparedBy || 'Tim Amil Amaliah'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl p-3.5 bg-slate-50/70 border border-slate-200/80 flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Verifikasi</div>
+                      <div className="text-xs sm:text-sm font-semibold text-slate-800">
+                        {selectedReport.verifiedBy || 'Pengawas Internal'}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
+
+                {selectedReport.reportDate && (
+                  <div className="flex items-center gap-2 text-xs text-slate-500 pt-1">
+                    <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Tanggal Laporan: {selectedReport.reportDate}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Sticky Footer */}
+              <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-t border-slate-200/80 bg-slate-50/60 flex items-center justify-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectedReport(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedReport(null);
+                    setActivePage('impact');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Lihat Semua Laporan
+                </button>
+              </div>
+            </motion.div>
           </div>
         )}
-      </div>
-    </section>
+      </AnimatePresence>
+    </>
   );
 }
