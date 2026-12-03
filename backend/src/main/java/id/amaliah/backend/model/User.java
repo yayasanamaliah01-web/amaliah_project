@@ -48,6 +48,16 @@ public class User implements UserDetails {
     private LocalDateTime resetPasswordExpiry;
 
     @Builder.Default
+    @Column(name = "email_verified")
+    private Boolean emailVerified = true;
+
+    @Column(name = "verification_token")
+    private String verificationToken;
+
+    @Column(name = "verification_expiry")
+    private LocalDateTime verificationExpiry;
+
+    @Builder.Default
     private Boolean isActive = true;
 
     @Builder.Default

@@ -48,12 +48,16 @@ export default function LoginPage({
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
 
-  // Register form state
+  // Register form state (Donatur only)
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPhone, setRegPhone] = useState('');
-  const [regRole, setRegRole] = useState('DONATUR');
+
+  // Email verification state
+  const [isVerifyEmailMode, setIsVerifyEmailMode] = useState(false);
+  const [verifyEmailAddress, setVerifyEmailAddress] = useState('');
+  const [verifyOtp, setVerifyOtp] = useState('');
 
   // UI state
   const [isLoading, setIsLoading] = useState(false);
@@ -93,6 +97,7 @@ export default function LoginPage({
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
 
     if (!regName.trim() || !regEmail.trim() || !regPassword.trim()) {
       setErrorMsg('Harap lengkapi semua kolom yang wajib diisi.');
@@ -101,13 +106,59 @@ export default function LoginPage({
 
     setIsLoading(true);
     try {
-      await register(regName, regEmail, regPassword, regPhone, regRole);
-      setSuccessMsg('Pendaftaran berhasil! Mengalihkan...');
-      setTimeout(() => {
-        navigateAfterAuth();
-      }, 700);
+      const res = await register(regName, regEmail, regPassword, regPhone);
+      setVerifyEmailAddress(regEmail.trim().toLowerCase());
+      setVerifyOtp('');
+      setIsVerifyEmailMode(true);
+      setSuccessMsg(
+        res?.message ||
+          'Pendaftaran berhasil! Silakan cek email Anda untuk kode verifikasi 6 digit sebelum masuk.',
+      );
     } catch (err: any) {
       setErrorMsg(err.message || 'Pendaftaran gagal. Email mungkin sudah terdaftar.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!verifyOtp.trim()) {
+      setErrorMsg('Masukkan kode verifikasi 6 digit dari email Anda.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await api.auth.verifyEmail({
+        email: verifyEmailAddress,
+        otp: verifyOtp.trim(),
+      });
+      setLoginEmail(verifyEmailAddress);
+      setIsVerifyEmailMode(false);
+      setIsRegisterMode(false);
+      setVerifyOtp('');
+      setSuccessMsg(res.message || 'Email berhasil diverifikasi! Silakan masuk dengan akun Anda.');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Kode verifikasi tidak valid atau kedaluwarsa.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!verifyEmailAddress || isLoading) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setIsLoading(true);
+    try {
+      const res = await api.auth.resendVerification({ email: verifyEmailAddress });
+      setSuccessMsg(res.message || 'Kode verifikasi baru telah dikirim ke email Anda.');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal mengirim ulang kode verifikasi.');
     } finally {
       setIsLoading(false);
     }
@@ -247,13 +298,21 @@ export default function LoginPage({
         {/* Title */}
         <div className="mb-5">
           <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
-            {isForgotMode
+            {isVerifyEmailMode
+              ? 'Verifikasi Email'
+              : isForgotMode
               ? (forgotStep === 'REQUEST' ? 'Lupa Kata Sandi' : 'Reset Kata Sandi')
               : isRegisterMode
-              ? 'Daftar Akun Baru'
+              ? 'Daftar Akun Donatur'
               : 'Masuk ke Akun'}
           </h1>
-          {isForgotMode && (
+          {isVerifyEmailMode && (
+            <p className="text-xs text-slate-500 mt-1">
+              Masukkan kode verifikasi 6 digit yang telah dikirim ke{' '}
+              <span className="font-medium text-slate-700">{verifyEmailAddress}</span>.
+            </p>
+          )}
+          {isForgotMode && !isVerifyEmailMode && (
             <p className="text-xs text-slate-500 mt-1">
               {forgotStep === 'REQUEST'
                 ? 'Masukkan alamat email Anda untuk menerima 6 digit kode verifikasi.'
@@ -284,7 +343,62 @@ export default function LoginPage({
           </div>
         )}
 
-        {isForgotMode ? (
+        {isVerifyEmailMode ? (
+          /* ================= EMAIL VERIFICATION FLOW ================= */
+          <form onSubmit={handleVerifyEmailSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Kode Verifikasi (6 Digit)
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={verifyOtp}
+                onChange={(e) => setVerifyOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                className="w-full px-4 py-3 bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white text-slate-800 text-center text-base font-semibold tracking-[0.35em] transition-all"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {isLoading ? (
+                <span className="inline-block animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></span>
+              ) : (
+                <>
+                  <ShieldCheck className="w-4 h-4" /> Verifikasi Email
+                </>
+              )}
+            </button>
+
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={isLoading}
+                className="text-emerald-700 font-medium hover:underline cursor-pointer disabled:opacity-50"
+              >
+                Kirim Ulang Kode
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsVerifyEmailMode(false);
+                  setIsRegisterMode(false);
+                  setErrorMsg(null);
+                }}
+                className="text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                Kembali ke Login
+              </button>
+            </div>
+          </form>
+        ) : isForgotMode ? (
           /* ================= FORGOT PASSWORD FLOW ================= */
           forgotStep === 'REQUEST' ? (
             <form onSubmit={handleForgotRequest} className="space-y-3.5">
@@ -560,33 +674,17 @@ export default function LoginPage({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">WhatsApp</label>
-                <div className="relative">
-                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
-                  <input
-                    type="tel"
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value)}
-                    placeholder="08123..."
-                    className="w-full pl-8 pr-2.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white text-slate-800 text-xs font-normal transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Peran Akun</label>
-                <select
-                  value={regRole}
-                  onChange={(e) => setRegRole(e.target.value)}
-                  className="w-full px-2.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white text-slate-800 text-xs font-medium transition-all"
-                >
-                  <option value="DONATUR">Donatur</option>
-                  <option value="RELAWAN">Relawan</option>
-                  <option value="BENDAHARA">Bendahara</option>
-                  <option value="ADMIN">Admin</option>
-                </select>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Nomor WhatsApp</label>
+              <div className="relative">
+                <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-3" />
+                <input
+                  type="tel"
+                  value={regPhone}
+                  onChange={(e) => setRegPhone(e.target.value)}
+                  placeholder="08123..."
+                  className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white text-slate-800 text-xs font-normal transition-all"
+                />
               </div>
             </div>
 

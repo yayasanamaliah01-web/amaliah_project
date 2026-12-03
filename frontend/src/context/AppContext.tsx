@@ -72,7 +72,7 @@ interface AppContextType {
   token: string | null;
   setUserRole: (role: UserRole) => void;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string, phone?: string, role?: string) => Promise<void>;
+  register: (name: string, email: string, password: string, phone?: string) => Promise<{ message: string; success: boolean }>;
   loginWithGoogle: (credential?: string, code?: string, redirectUri?: string) => Promise<UserProfile>;
   logout: () => void;
 
@@ -273,30 +273,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUserRole(roleMap[res.role?.toUpperCase()] || 'user');
   };
 
-  const register = async (name: string, email: string, password: string, phone?: string, role?: string) => {
-    const res = await api.auth.register({ name, email, password, phone, role: role || 'DONATUR' });
-    const user: UserProfile = {
-      id: res.id,
-      name: res.name,
-      email: res.email,
-      role: res.role,
-      phone: res.phone,
-      token: res.token,
-    };
-
-    localStorage.setItem('amaliah_token', res.token);
-    localStorage.setItem('amaliah_user', JSON.stringify(user));
-
-    setCurrentUser(user);
-    setToken(res.token);
-
-    const roleMap: Record<string, UserRole> = {
-      ADMIN: 'admin',
-      BENDAHARA: 'analis',
-      RELAWAN: 'penyalur',
-      DONATUR: 'user',
-    };
-    setUserRole(roleMap[res.role?.toUpperCase()] || 'user');
+  const register = async (name: string, email: string, password: string, phone?: string) => {
+    return api.auth.register({ name, email, password, phone });
   };
 
   const loginWithGoogle = async (credential?: string, code?: string, redirectUri?: string) => {

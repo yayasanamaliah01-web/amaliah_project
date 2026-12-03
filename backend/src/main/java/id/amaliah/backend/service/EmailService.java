@@ -67,6 +67,37 @@ public class EmailService {
         }
     }
 
+    public void sendEmailVerificationOtp(String toEmail, String recipientName, String otpCode) {
+        String subject = "Verifikasi Email Akun Donatur - LAZNAS Amaliah";
+        String html = """
+            <!DOCTYPE html>
+            <html>
+            <head><meta charset="utf-8"></head>
+            <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; padding: 24px; margin: 0;">
+              <div style="max-width: 520px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0;">
+                <div style="background: #059669; padding: 24px; text-align: center; color: white;">
+                  <h1 style="margin: 0; font-size: 20px; font-weight: 700;">LAZNAS Amaliah</h1>
+                  <p style="margin: 6px 0 0 0; font-size: 13px; opacity: 0.9;">Verifikasi Email Pendaftaran Donatur</p>
+                </div>
+                <div style="padding: 28px 24px; color: #334155;">
+                  <p style="margin: 0 0 12px 0; font-size: 14px;">Assalamu'alaikum <strong>%s</strong>,</p>
+                  <p style="margin: 0 0 18px 0; font-size: 14px; line-height: 1.6;">
+                    Terima kasih telah mendaftar sebagai Donatur di LAZNAS Amaliah. Masukkan kode verifikasi berikut untuk mengaktifkan akun Anda sebelum masuk:
+                  </p>
+                  <div style="background-color: #f0fdf4; border: 1px dashed #10b981; border-radius: 12px; padding: 16px; text-align: center; margin: 20px 0;">
+                    <span style="font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #047857;">%s</span>
+                  </div>
+                  <p style="margin: 0; font-size: 12px; color: #64748b;">
+                    Kode ini berlaku selama 15 menit. Abaikan email ini jika Anda tidak merasa mendaftar.
+                  </p>
+                </div>
+              </div>
+            </body>
+            </html>
+            """.formatted(recipientName != null ? recipientName : "Donatur", otpCode);
+        sendEmail(toEmail, subject, html);
+    }
+
     public void sendPasswordResetEmail(String toEmail, String recipientName, String resetToken) {
         String subject = "🔑 Kode Verifikasi Reset Password - Yayasan Amaliah";
         String html = """

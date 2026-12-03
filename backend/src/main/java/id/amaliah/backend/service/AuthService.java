@@ -75,55 +75,103 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthDto.AuthResponse register(AuthDto.RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new BadRequestException("Email sudah terdaftar: " + request.getEmail());
+    public AuthDto.MessageResponse register(AuthDto.RegisterRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new BadRequestException("Email sudah terdaftar: " + normalizedEmail);
         }
 
-        Role role = Role.DONATUR;
-        if (request.getRole() != null) {
-            try {
-                role = Role.valueOf(request.getRole().toUpperCase());
-            } catch (Exception ignored) {
-                log.warn("Role {} tidak valid, menggunakan default DONATUR", request.getRole());
-            }
-        }
+        String otpCode = String.format("%06d", new java.security.SecureRandom().nextInt(1_000_000));
 
         User user = User.builder()
-                .name(request.getName())
-                .email(request.getEmail())
+                .name(request.getName().trim())
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .phone(request.getPhone())
-                .role(role)
+                .role(Role.DONATUR)
+                .emailVerified(false)
+                .verificationToken(otpCode)
+                .verificationExpiry(java.time.LocalDateTime.now().plusMinutes(15))
                 .build();
 
         user = userRepository.save(user);
+        emailService.sendEmailVerificationOtp(user.getEmail(), user.getName(), otpCode);
 
-        Map<String, Object> extraClaims = new HashMap<>();
-        extraClaims.put("role", user.getRole().name());
-        extraClaims.put("name", user.getName());
-        String token = jwtService.generateToken(extraClaims, user);
+        log.info("Donatur registered pending email verification: {}", user.getEmail());
 
-        log.info("User registered successfully: {} with role: {}", user.getEmail(), user.getRole());
+        return AuthDto.MessageResponse.builder()
+                .success(true)
+                .message("Pendaftaran berhasil! Kode verifikasi 6 digit telah dikirim ke email Anda. Silakan verifikasi email sebelum masuk.")
+                .build();
+    }
 
-        return AuthDto.AuthResponse.builder()
-                .token(token)
-                .tokenType("Bearer")
-                .id(user.getId())
-                .name(user.getName())
-                .email(user.getEmail())
-                .role(user.getRole().name())
-                .phone(user.getPhone())
+    @Transactional
+    public AuthDto.MessageResponse verifyEmail(AuthDto.VerifyEmailRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new BadRequestException("Akun dengan email tersebut tidak ditemukan."));
+
+        if (Boolean.TRUE.equals(user.getEmailVerified())) {
+            return AuthDto.MessageResponse.builder()
+                    .success(true)
+                    .message("Email sudah terverifikasi. Silakan masuk dengan akun Anda.")
+                    .build();
+        }
+
+        if (user.getVerificationToken() == null || !user.getVerificationToken().equals(request.getOtp().trim())) {
+            throw new BadRequestException("Kode verifikasi salah. Periksa kembali kode 6 digit dari email Anda.");
+        }
+
+        if (user.getVerificationExpiry() == null || user.getVerificationExpiry().isBefore(java.time.LocalDateTime.now())) {
+            throw new BadRequestException("Kode verifikasi sudah kedaluwarsa. Silakan kirim ulang kode baru.");
+        }
+
+        user.setEmailVerified(true);
+        user.setVerificationToken(null);
+        user.setVerificationExpiry(null);
+        userRepository.save(user);
+
+        return AuthDto.MessageResponse.builder()
+                .success(true)
+                .message("Email berhasil diverifikasi! Silakan masuk dengan akun Anda.")
+                .build();
+    }
+
+    @Transactional
+    public AuthDto.MessageResponse resendVerification(AuthDto.ResendVerificationRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new BadRequestException("Akun dengan email tersebut tidak ditemukan."));
+
+        if (Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new BadRequestException("Email sudah terverifikasi. Silakan langsung masuk.");
+        }
+
+        String otpCode = String.format("%06d", new java.security.SecureRandom().nextInt(1_000_000));
+        user.setVerificationToken(otpCode);
+        user.setVerificationExpiry(java.time.LocalDateTime.now().plusMinutes(15));
+        userRepository.save(user);
+
+        emailService.sendEmailVerificationOtp(user.getEmail(), user.getName(), otpCode);
+
+        return AuthDto.MessageResponse.builder()
+                .success(true)
+                .message("Kode verifikasi baru telah dikirim ke email Anda.")
                 .build();
     }
 
     public AuthDto.AuthResponse login(AuthDto.LoginRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
+                new UsernamePasswordAuthenticationToken(normalizedEmail, request.getPassword())
         );
 
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new ResourceNotFoundException("Pengguna tidak ditemukan dengan email: " + request.getEmail()));
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Pengguna tidak ditemukan dengan email: " + normalizedEmail));
+
+        if (Boolean.FALSE.equals(user.getEmailVerified())) {
+            throw new BadRequestException("Email Anda belum diverifikasi. Silakan cek kotak masuk email Anda untuk kode verifikasi.");
+        }
 
         Map<String, Object> extraClaims = new HashMap<>();
         extraClaims.put("role", user.getRole().name());

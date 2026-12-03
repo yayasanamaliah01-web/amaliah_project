@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { api, API_BASE_URL } from '../services/api';
 
 describe('API Service Unit Tests', () => {
@@ -109,7 +109,7 @@ describe('API Service Unit Tests', () => {
 
       (global.fetch as any).mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ token: 'new-token' }),
+        json: async () => ({ success: true, message: 'Pendaftaran berhasil!' }),
       });
 
       const res = await api.auth.register(registerData);
@@ -121,7 +121,7 @@ describe('API Service Unit Tests', () => {
           body: JSON.stringify(registerData),
         })
       );
-      expect(res.token).toBe('new-token');
+      expect(res.success).toBe(true);
     });
   });
 

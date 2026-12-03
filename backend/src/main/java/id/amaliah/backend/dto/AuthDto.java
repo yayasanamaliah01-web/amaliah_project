@@ -80,6 +80,29 @@ public class AuthDto {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    public static class VerifyEmailRequest {
+        @NotBlank(message = "Email wajib diisi")
+        @Email(message = "Format email tidak valid")
+        private String email;
+
+        @NotBlank(message = "Kode verifikasi wajib diisi")
+        private String otp;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class ResendVerificationRequest {
+        @NotBlank(message = "Email wajib diisi")
+        @Email(message = "Format email tidak valid")
+        private String email;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
     public static class MessageResponse {
         private String message;
         private boolean success;

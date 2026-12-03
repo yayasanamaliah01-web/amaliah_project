@@ -211,8 +211,18 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    register: (body: { name: string; email: string; password: string; phone?: string; role?: string }) =>
-      request<AuthResponse>('/auth/register', {
+    register: (body: { name: string; email: string; password: string; phone?: string }) =>
+      request<{ message: string; success: boolean }>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    verifyEmail: (body: { email: string; otp: string }) =>
+      request<{ message: string; success: boolean }>('/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    resendVerification: (body: { email: string }) =>
+      request<{ message: string; success: boolean }>('/auth/resend-verification', {
         method: 'POST',
         body: JSON.stringify(body),
       }),
